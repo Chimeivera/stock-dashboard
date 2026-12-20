@@ -224,6 +224,15 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
   .hedit td:nth-child(3)::before{content:'股數';color:var(--sub);font-size:12px}.hedit td:nth-child(4)::before{content:'平均成本';color:var(--sub);font-size:12px}
   .hedit td:nth-child(3){grid-column:1/2}.hedit td:nth-child(4){grid-column:2/3}.hedit td:nth-child(5){grid-row:1;grid-column:3}
 }
+
+/* VERA research center */
+.v2grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
+.v2metric{padding:15px 18px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,var(--card2),var(--card))}
+.v2metric small{display:block;color:var(--sub)}.v2metric strong{display:block;font-size:26px;color:#e6c994;margin:5px 0}
+.v2note{color:var(--sub);font-size:13px;line-height:1.7}.v2tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.v2tools select,.v2tools input{background:var(--card);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:8px;font:inherit;max-width:100%}
+.v2table{overflow:auto;border:1px solid var(--line);border-radius:10px}.v2table table{width:100%;border-collapse:collapse;background:var(--card);font-size:14px;white-space:nowrap}
+.v2table th,.v2table td{padding:12px;text-align:right;border-bottom:1px solid var(--line)}.v2table th:first-child,.v2table td:first-child{text-align:left}.v2table th{color:var(--sub)}.v2table button{color:var(--text);background:none;border:0;cursor:pointer;font:inherit;text-align:left}
 </style>
 </head>
 <body>
@@ -235,6 +244,7 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
     </div>
     <nav class="tabs" id="tabs">
       <button data-t="all" class="on">總覽</button>
+      <button data-t="research">研究中心</button>
       <button data-t="tw">台股</button>
       <button data-t="us">美股</button>
       <button data-t="hold">我的持股</button>
@@ -245,6 +255,7 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
   </div>
 </header>
 <main class="wrap">
+  <section data-s="research" style="display:none"><h2 class="sec">VERA 智慧研究中心<span class="hint">資料驅動・非投資建議</span></h2><div id="v2research"></div></section>
   <section data-s="all tw us">
     <h2 class="sec">今日提醒<span class="hint">依最新收盤資料自動判斷</span></h2>
     <div class="panel alerts" id="alerts"></div>
@@ -657,11 +668,56 @@ renderBench();
 
 // ---------- tabs
 let TAB = 'all';
+
+function renderResearch(){
+  const el = $('#v2research'); if(!el) return;
+  const valid = v => typeof v === 'number' && Number.isFinite(v);
+  const pct = v => valid(v) ? fpct(v) : '—';
+  const risk = s => {
+    const raw = s && Array.isArray(s.c) ? s.c.slice(-61) : [];
+    if(raw.length < 61 || !raw.every(v=>valid(v)&&v>0)) return {dd:null,vol:null};
+    let peak=raw[0], dd=0; const returns=[];
+    raw.forEach((p,i)=>{peak=Math.max(peak,p);dd=Math.min(dd,(p/peak-1)*100);if(i) returns.push(p/raw[i-1]-1);});
+    const mean=returns.reduce((a,b)=>a+b,0)/returns.length;
+    return {dd,vol:Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/(returns.length-1))*Math.sqrt(252)*100};
+  };
+  const rows=ALL.map(x=>({x,a:x.a||{},...risk(x.a&&x.a.series)}));
+  const ready=rows.filter(r=>valid(r.a.close));
+  const breadth=ready.filter(r=>valid(r.a.ma60)&&r.a.ma60>0);
+  const above=breadth.filter(r=>r.a.close>r.a.ma60).length;
+  const sources=DATA.sources||[], failed=sources.filter(s=>s.fail>0).length;
+  const metrics=[['有收盤價',ready.length+' / '+rows.length,'自選清單資料覆蓋率'],['高於季線',breadth.length?(above/breadth.length*100).toFixed(0)+'%':'—',above+' / '+breadth.length+' 檔有有效季線'],['來源異常',String(failed),'有失敗紀錄的資料來源數'],['風險資料完整',String(rows.filter(r=>valid(r.dd)).length),'至少61筆連續價格資料']];
+  el.innerHTML='<div class="v2grid">'+metrics.map(m=>'<div class="v2metric"><small>'+esc(m[0])+'</small><strong class="num">'+esc(m[1])+'</strong><small>'+esc(m[2])+'</small></div>').join('')+'</div>'+
+    '<div class="v2note">僅統計自選清單，不代表整體市場。風險指標使用最近61筆日收盤價（60個報酬觀察值）；最大回撤為區間內由高點至後續低點的最大跌幅，年化波動率以日報酬樣本標準差乘上 √252 推算。不含股息、匯率及交易成本，並非未來風險預測。</div>'+
+    '<div class="v2tools"><select id="v2market" aria-label="市場"><option value="all">全部市場</option><option value="tw">台股</option><option value="us">美股</option></select><input id="v2query" aria-label="搜尋股票" placeholder="搜尋名稱／代號"><select id="v2sort" aria-label="排序"><option value="dd">最大回撤：較大優先</option><option value="vol">波動率：較高優先</option><option value="r20">20日漲跌：較高優先</option></select><button class="btn" id="v2backup">備份本機持股</button></div><div class="v2table" id="v2table"></div>';
+  function draw(){
+    const m=$('#v2market').value,q=$('#v2query').value.trim().toLowerCase(),key=$('#v2sort').value;
+    const v=r=>key==='dd'?(valid(r.dd)?-r.dd:null):key==='vol'?r.vol:r.a.r20;
+    const selected=rows.filter(r=>(m==='all'||r.x.mk===m)&&String(r.x.name+' '+r.x.code).toLowerCase().includes(q)).sort((a,b)=>(v(b)??-Infinity)-(v(a)??-Infinity));
+    $('#v2table').innerHTML='<table><thead><tr><th>標的</th><th>資料日期</th><th>20日漲跌</th><th>季線乖離</th><th>60期最大回撤</th><th>年化波動率</th><th>本益比</th><th>營收年增</th></tr></thead><tbody>'+selected.map(r=>{
+      const a=r.a,x=r.x,dev=valid(a.close)&&valid(a.ma60)&&a.ma60>0?(a.close/a.ma60-1)*100:null;
+      return '<tr><td><button data-v2code="'+esc(x.code)+'">'+esc(x.name)+' · '+esc(x.code)+'</button></td><td>'+esc(a.date||'—')+'</td><td>'+pct(a.r20)+'</td><td>'+pct(dev)+'</td><td>'+pct(r.dd)+'</td><td>'+pct(r.vol)+'</td><td>'+(valid(x.val&&x.val.pe)?x.val.pe.toFixed(2):'—')+'</td><td>'+pct(x.revenue&&x.revenue.yoy)+'</td></tr>';
+    }).join('')+'</tbody></table>';
+    $('#v2table').querySelectorAll('button').forEach(b=>b.onclick=()=>{location.hash=encodeURIComponent(b.dataset.v2code);});
+  }
+  ['#v2market','#v2query','#v2sort'].forEach(s=>$(s).addEventListener(s==='#v2query'?'input':'change',draw));
+  $('#v2backup').onclick=()=>{
+    try{
+      const holdings=JSON.parse(localStorage.getItem('myHold')||'[]');
+      if(!Array.isArray(holdings)) throw new Error('持股格式異常');
+      const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),holdings,feeConfig:JSON.parse(localStorage.getItem('feeCfg')||'{}')},null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vera-holdings-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){alert('無法備份：'+e.message);}
+  };
+  draw();
+}
+
 function setTab(t) {
   TAB = t;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('section[data-s]').forEach(s => s.style.display = s.dataset.s.split(' ').includes(t) ? '' : 'none');
   if (t === 'bench') renderBench();
+  if (t === 'research') renderResearch();
   document.querySelectorAll('#alerts tr[data-mk]').forEach(r => r.style.display = (t === 'all' || r.dataset.mk === t) ? '' : 'none');
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
@@ -832,7 +888,7 @@ window.addEventListener('resize', () => {
 });
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (['all', 'tw', 'us', 'hold', 'bench', 'health', 'src'].includes(h)) { closeDetail(); setTab(h); setTimeout(() => window.scrollTo(0, 0), 0); return; }   // index.html#hold 直接開分頁
+  if (['all', 'tw', 'us', 'hold', 'bench', 'health', 'src', 'research'].includes(h)) { closeDetail(); setTab(h); setTimeout(() => window.scrollTo(0, 0), 0); return; }   // index.html#hold 直接開分頁
   h ? openDetail(h) : closeDetail();
 }
 window.addEventListener('hashchange', route);
