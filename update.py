@@ -1167,12 +1167,44 @@ def main():
         health = []
         src("財報健診", False, str(e))
 
+    log("回測（近 5 年）...")
+    try:
+        import backtest
+        _rev_memo = {}
+
+        def _mops(folder, y, m):
+            k = (folder, y, m)
+            if k not in _rev_memo:
+                try:
+                    _rev_memo[k] = mops_month(folder, y, m, 0) or {}
+                except Exception:
+                    _rev_memo[k] = {}
+            return _rev_memo[k]
+
+        def rev_hist_bt(code, market):
+            folder = "otc" if market == "tpex" else "sii"
+            out = {}
+            for (y, m) in months_back(backtest.YEARS * 12 + 6)[:-1]:
+                v = _mops(folder, y, m).get(code)
+                if v:
+                    out["%04d-%02d" % (y, m)] = v[2]
+            return out
+        bt_items = [{"mk": "tw", "code": o["code"], "name": o["name"], "market": o.get("market"), "is_etf": o["code"].startswith("00"),
+                     "yahoo": o["code"] + (".TWO" if o.get("market") == "tpex" else ".TW")} for o in tw_out if o.get("a")]
+        bt_items += [{"mk": "us", "code": o["code"], "name": o["name"], "is_etf": o["code"] in ("VOO", "QQQ", "SPY", "VT", "VTI", "BND", "SCHD"),
+                      "yahoo": o["code"]} for o in us_out if o.get("a")]
+        bt = backtest.build(bt_items, lambda s: yahoo_chart(s, "10y"), rev_hist_bt, log=log, src=src)
+    except Exception as e:
+        bt = None
+        src("回測", False, str(e))
+
     data = {
         "generated": NOW.strftime("%Y-%m-%d %H:%M"),
         "tw": tw_out, "us": us_out, "hold": hold, "health": health, "bench": bench,
         "sources": [{"name": k, **v} for k, v in SOURCES.items()],
         "radar": radar,
         "warnings": WARNINGS,
+        "backtest": bt,
     }
     lwc = ensure_lwc()
     with open(TEMPLATE, encoding="utf-8") as f:
@@ -1184,6 +1216,8 @@ def main():
     with open(os.path.join(BASE, "extra.js"), encoding="utf-8") as f:
         js += "\n" + f.read()
     with open(os.path.join(BASE, "radar.js"), encoding="utf-8") as f:
+        js += "\n" + f.read()
+    with open(os.path.join(BASE, "backtest.js"), encoding="utf-8") as f:
         js += "\n" + f.read()
     tpl = tpl.replace("/*__CUSTOM__*/", js)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
