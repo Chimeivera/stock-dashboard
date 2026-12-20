@@ -13,6 +13,7 @@
     { "symbol": "NVDA", "name": "輝達 NVIDIA" },
     { "symbol": "AAPL", "name": "蘋果 Apple" },
     { "symbol": "MSFT", "name": "微軟 Microsoft" },
-    { "symbol": "TSLA", "name": "特斯拉 Tesla" }
+    { "symbol": "TSLA", "name": "特斯拉 Tesla" },
+    { "symbol": "SNDK", "name": "SanDisk" }
   ]
 }
