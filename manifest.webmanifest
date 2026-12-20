@@ -1,0 +1,19 @@
+{
+  "name": "VERA Stock Intelligence",
+  "short_name": "VERA Stock",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1626",
+  "theme_color": "#0b1626",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "vera-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

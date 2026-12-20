@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>台股・美股觀察儀表板</title>
+<title>VERA Stock Intelligence</title>
+<link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#0b1626">
 <style>
 :root{
   --bg:#0b1626; --bg2:#0f1e33; --card:#13243d; --card2:#182c4a; --line:#24405f; --line2:#2f5078;
@@ -224,6 +225,16 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
   .hedit td:nth-child(3)::before{content:'股數';color:var(--sub);font-size:12px}.hedit td:nth-child(4)::before{content:'平均成本';color:var(--sub);font-size:12px}
   .hedit td:nth-child(3){grid-column:1/2}.hedit td:nth-child(4){grid-column:2/3}.hedit td:nth-child(5){grid-row:1;grid-column:3}
 }
+
+/* VERA research center */
+.v2grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
+.v2metric{padding:15px 18px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,var(--card2),var(--card))}
+.v2metric small{display:block;color:var(--sub)}.v2metric strong{display:block;font-size:26px;color:#e6c994;margin:5px 0}
+.v2note{color:var(--sub);font-size:13px;line-height:1.7}.v2tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.v2tools select,.v2tools input{background:var(--card);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:8px;font:inherit;max-width:100%}
+.v2table{overflow:auto;border:1px solid var(--line);border-radius:10px}.v2table table{width:100%;border-collapse:collapse;background:var(--card);font-size:14px;white-space:nowrap}
+.v2table th,.v2table td{padding:12px;text-align:right;border-bottom:1px solid var(--line)}.v2table th:first-child,.v2table td:first-child{text-align:left}.v2table th{color:var(--sub)}.v2table button{color:var(--text);background:none;border:0;cursor:pointer;font:inherit;text-align:left}
+.v2hero{margin:8px 0 22px;padding:clamp(14px,3vw,30px);border:1px solid #53617a;border-radius:16px;background:linear-gradient(125deg,#14233c,#0b1626)}.v2hero h1{font-size:clamp(22px,4vw,34px);margin:4px 0 12px}.v2eyebrow{color:#e6c994;font-size:12px;letter-spacing:.13em}.v2alloc{display:flex;overflow:hidden;height:12px;border-radius:8px;background:var(--line);margin:10px 0}.v2alloc span{display:block}.v2hero .btn{margin:6px 8px 0 0}.v2hero .v2grid{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}.v2hero .v2metric strong{font-size:clamp(18px,3vw,26px)}
 </style>
 </head>
 <body>
@@ -235,6 +246,7 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
     </div>
     <nav class="tabs" id="tabs">
       <button data-t="all" class="on">總覽</button>
+      <button data-t="research">研究中心</button><button data-t="brief">研究日報</button><button data-t="valuation">估值試算</button><button data-t="dividend">股息現金流</button><button data-t="backtest">策略試算</button>
       <button data-t="tw">台股</button>
       <button data-t="us">美股</button>
       <button data-t="hold">我的持股</button>
@@ -245,6 +257,12 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
   </div>
 </header>
 <main class="wrap">
+  <section data-s="all"><div class="v2hero"><div class="v2eyebrow">VERA STOCK INTELLIGENCE · 2.0</div><h1>投資研究工作站</h1><div id="v2home"></div></div></section>
+  <section data-s="brief" style="display:none"><h2 class="sec">智慧研究日報<span class="hint">依資料規則自動整理</span></h2><div id="v2brief"></div></section>
+  <section data-s="dividend" style="display:none"><h2 class="sec">股息現金流估算</h2><div id="v2dividend"></div></section>
+  <section data-s="backtest" style="display:none"><h2 class="sec">歷史投入策略試算</h2><div id="v2backtest"></div></section>
+  <section data-s="valuation" style="display:none"><h2 class="sec">EPS × 本益比情境試算</h2><div id="v2valuation"></div></section>
+  <section data-s="research" style="display:none"><h2 class="sec">VERA 智慧研究中心<span class="hint">資料驅動・非投資建議</span></h2><div id="v2research"></div></section>
   <section data-s="all tw us">
     <h2 class="sec">今日提醒<span class="hint">依最新收盤資料自動判斷</span></h2>
     <div class="panel alerts" id="alerts"></div>
@@ -464,7 +482,7 @@ function bindEditor() {
     shares: parseFloat(tr.querySelector('.h_sh').value) || 0, avg_cost: parseFloat(tr.querySelector('.h_cost').value) || 0}));
   $('#h_add').onclick = () => { const l = collect(); l.push({mk: 'tw', code: '', shares: '', avg_cost: ''}); HOLD.list = l; renderHold(); };
   $('#h_save').onclick = () => { const l = collect().filter(x => x.code && x.shares > 0);
-    localStorage.setItem('myHold', JSON.stringify(l)); HOLD = loadLocalHold(); PORT = portSeries(); renderHold(); renderBench(); };
+    localStorage.setItem('myHold', JSON.stringify(l)); HOLD = loadLocalHold(); PORT = portSeries(); renderHold(); renderBench(); renderV2Home(); };
 }
 function renderHold() {
   const el = $('#hold');
@@ -657,11 +675,211 @@ renderBench();
 
 // ---------- tabs
 let TAB = 'all';
+
+function renderV2Home(){
+  const el=$('#v2home');if(!el)return;
+  const ok=v=>typeof v==='number'&&Number.isFinite(v);
+  const fmt=v=>ok(v)?'NT$ '+Math.round(v).toLocaleString('zh-TW'):'—';
+  const rows=HOLD&&Array.isArray(HOLD.rows)?HOLD.rows:[];
+  const valued=rows.map(r=>{
+    const fx=r.mk==='tw'?1:HOLD.fx;
+    return {...r,value:ok(r.price)&&r.price>0&&ok(r.shares)&&r.shares>0&&ok(fx)&&fx>0?r.price*r.shares*fx:null};
+  }).filter(r=>ok(r.value));
+  const sum=valued.reduce((s,r)=>s+r.value,0), complete=rows.length>0&&valued.length===rows.length&&sum>0;
+  const bySymbol=new Map();
+  for(const r of valued){const key=r.mk+':'+r.code;const prev=bySymbol.get(key);bySymbol.set(key,{name:r.name||r.code,value:r.value+(prev?prev.value:0)});}
+  const rank=[...bySymbol.values()].sort((a,b)=>b.value-a.value),top=complete?rank[0].value/sum*100:null;
+  const us=complete?valued.filter(r=>r.mk==='us').reduce((s,r)=>s+r.value,0)/sum*100:null;
+  const ready=ALL.filter(x=>x.a&&ok(x.a.close)), flagged=ready.filter(x=>Array.isArray(x.a.alerts)&&x.a.alerts.length).length;
+  const failed=(DATA.sources||[]).filter(s=>s.fail>0).length;
+  const cards=[['已估值持股市值',valued.length?fmt(sum):'—',rows.length?valued.length+' / '+rows.length+' 筆可估值'+(complete?'':'（部分）'):'尚未輸入持股'],['最大單一標的占比',ok(top)?top.toFixed(1)+'%':'—',ok(top)?rank[0].name:'須有完整價格及匯率'],['美股市值占比',ok(us)?us.toFixed(1)+'%':'—','以目前匯率換算，非完整外匯曝險'],['觀察訊號',flagged+' 檔',ready.length+' 檔有價格・'+failed+' 個來源有失敗紀錄']];
+  el.innerHTML='<div class="v2grid">'+cards.map(m=>'<div class="v2metric"><small>'+esc(m[0])+'</small><strong>'+esc(m[1])+'</strong><small>'+esc(m[2])+'</small></div>').join('')+'</div>'+
+    (complete?'<div class="v2alloc" aria-label="台股與美股市值比例"><span style="width:'+(100-us)+'%;background:#e6c994"></span><span style="width:'+us+'%;background:#548bbd"></span></div><div class="v2note">台股 '+(100-us).toFixed(1)+'% · 美股 '+us.toFixed(1)+'%（不含現金及其他資產）</div>':'')+
+    '<div class="v2note">持股分析僅使用此瀏覽器已儲存資料（本機版使用本機資料）。'+(HOLD&&HOLD.example?'目前為範例持股。':'')+' 不代表即時行情或投資建議。</div><button class="btn" id="v2goResearch">進入研究中心</button><button class="btn" id="v2goHold">管理持股</button>';
+  $('#v2goResearch').onclick=()=>{location.hash='research';};$('#v2goHold').onclick=()=>{location.hash='hold';};
+}
+function v2ValidateBackup(obj,allowed,defaults){
+  const n=v=>typeof v==='number'&&Number.isFinite(v);
+  if(!obj||obj.version!==1||!Array.isArray(obj.holdings)||obj.holdings.length>1000)throw Error('不支援的備份格式');
+  const holdings=obj.holdings.map(r=>{
+    if(!r||!['tw','us'].includes(r.mk)||typeof r.code!=='string'||!allowed.has(r.mk+':'+r.code)||!n(r.shares)||r.shares<=0||!n(r.avg_cost)||r.avg_cost<0)throw Error('持股格式異常或標的尚未加入自選清單');
+    return {mk:r.mk,code:r.code,shares:r.shares,avg_cost:r.avg_cost};
+  });
+  const f=obj.feeConfig||{},feeConfig={...defaults};
+  for(const k of ['disc','minTw','usPct','usMin'])if(Object.hasOwn(f,k)){
+    if(!n(f[k])||f[k]<0||(k==='disc'&&f[k]>10)||(k==='usPct'&&f[k]>100))throw Error('手續費設定異常');
+    feeConfig[k]=f[k];
+  }
+  if(Object.hasOwn(f,'inclBuy')){if(typeof f.inclBuy!=='boolean')throw Error('手續費設定異常');feeConfig.inclBuy=f.inclBuy;}
+  return {holdings,feeConfig};
+}
+function v2DividendEstimate(shares,perShare,fx){
+  return [shares,perShare,fx].every(v=>typeof v==='number'&&Number.isFinite(v))&&shares>0&&perShare>=0&&fx>0&&Number.isFinite(shares*perShare*fx)?shares*perShare*fx:null;
+}
+function renderV2Dividend(){
+  const el=$('#v2dividend'), rows=HOLD&&Array.isArray(HOLD.rows)?HOLD.rows:[];
+  const list=rows.map(r=>{
+    const x=ALL.find(a=>a.mk===r.mk&&a.code===r.code),v=x&&x.val,fx=r.mk==='tw'?1:HOLD.fx;
+    const per=v&&typeof v.div_sum==='number'&&Number.isFinite(v.div_sum)&&v.div_n>0?v.div_sum:null;
+    const est=v2DividendEstimate(r.shares,per,fx);
+    return {r,v,per,est};
+  });
+  const known=list.filter(x=>x.est!==null),total=known.reduce((s,x)=>s+x.est,0), fmt=v=>v===null?'—':'NT$ '+Math.round(v).toLocaleString('zh-TW');
+  el.innerHTML='<div class="v2grid"><div class="v2metric"><small>依歷史配息估算年度現金流</small><strong>'+fmt(known.length?total:null)+'</strong><small>'+known.length+' / '+list.length+' 筆有可用資料'+(known.length<list.length?'（部分估算）':'')+'</small></div><div class="v2metric"><small>平均每月換算</small><strong>'+fmt(known.length?total/12:null)+'</strong><small>不是實際每月入帳金額</small></div></div><p class="v2note">以目前股數 × 資料中的近12個月每股配息 × 目前匯率估算，未扣稅及費用。未提供配息紀錄的標的不以零元代替；此估算不是未來配息承諾，也不是實際領息紀錄。'+(HOLD&&HOLD.example?' 目前為範例持股。':'')+'</p><div class="v2table"><table><thead><tr><th>標的</th><th>股數</th><th>近12月每股配息</th><th>資料日期</th><th>年度換算（台幣）</th></tr></thead><tbody>'+list.map(x=>'<tr><td>'+esc(x.r.name||x.r.code)+'</td><td>'+esc(x.r.shares)+'</td><td>'+(x.per===null?'—':esc((x.r.mk==='us'?'USD ':'TWD ')+x.per))+'</td><td>'+esc(x.v?.date||'—')+'</td><td>'+fmt(x.est)+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function v2Simulate(series,amount){
+  const ok=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+  if(!series||!Array.isArray(series.d)||!Array.isArray(series.c)||series.d.length!==series.c.length||!ok(amount))return null;
+  const d=series.d,c=series.c;
+  if(d.length<2||!c.every(ok)||!d.every((v,i)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&(!i||v>d[i-1])))return null;
+  const starts=d.map((v,i)=>i===0||v.slice(0,7)!==d[i-1].slice(0,7)?i:-1).filter(i=>i>=0);
+  const cash=amount*starts.length, lump=cash/c[0], dca=starts.reduce((s,i)=>s+amount/c[i],0),last=c[c.length-1];
+  if(![cash,lump,dca,lump*last,dca*last].every(Number.isFinite))return null;
+  return {start:d[0],end:d[d.length-1],months:starts.length,cash,lump:lump*last,dca:dca*last};
+}
+function renderV2Backtest(){
+  const el=$('#v2backtest'),eligible=ALL.filter(x=>x.a&&x.a.series);
+  el.innerHTML='<div class="panel" style="padding:18px"><p class="v2note">比較相同總投入金額：期初一次投入 vs 每個月第一筆可用收盤價分批投入。假設可買零碎股，不含股息、交易成本、匯率或閒置資金利息；使用現有價格序列，未驗證是否完整還原權息，不代表實際可執行績效。首月可能不是完整月份。</p><div class="v2tools"><label>標的 <select id="v2btstock">'+eligible.map((x,i)=>'<option value="'+i+'">'+esc(x.name+' '+x.code)+'</option>').join('')+'</select></label><label>每月投入 <input id="v2btamount" type="number" min="1" step="any" value="1000"></label></div><div id="v2btresult"></div></div>';
+  function draw(){
+    const x=eligible[Number($('#v2btstock').value)],v=x?v2Simulate(x.a.series,$('#v2btamount').valueAsNumber):null;
+    if(!v){$('#v2btresult').textContent='價格資料不足或輸入不正確。';return;}
+    const fmt=n=>(x.mk==='tw'?'TWD ':'USD ')+n.toLocaleString('zh-TW',{maximumFractionDigits:2});
+    const cards=[['總投入',v.cash,'共 '+v.months+' 個月'],['期初單筆期末價值',v.lump,fpct((v.lump/v.cash-1)*100)],['分批投入期末價值',v.dca,fpct((v.dca/v.cash-1)*100)]];
+    $('#v2btresult').innerHTML='<p class="v2note">資料區間 '+esc(v.start)+' 至 '+esc(v.end)+'；以標的原幣計價。報酬率為期末價值相對總投入，非年化或資金加權報酬率。</p><div class="v2grid">'+cards.map(m=>'<div class="v2metric"><small>'+esc(m[0])+'</small><strong>'+esc(fmt(m[1]))+'</strong><small>'+esc(m[2])+'</small></div>').join('')+'</div>';
+  }
+  $('#v2btstock').onchange=draw;$('#v2btamount').oninput=draw;draw();
+}
+function v2Dimensions(x,h){
+  const n=v=>typeof v==='number'&&Number.isFinite(v),positive=v=>n(v)?v>0:null;
+  const a=x.a||{},q=h?.fund?.quarters?.slice(-1)[0],inst=Array.isArray(x.inst)?x.inst.slice(-5):[];
+  const validInst=inst.length===5&&inst.every(r=>Array.isArray(r)&&n(r[1])&&n(r[4])&&typeof r[0]==='string')&&new Set(inst.map(r=>r[0])).size===5&&inst.every((r,i)=>!i||r[0]>inst[i-1][0]);
+  const fundTests=[['最新季EPS為正',positive(q?.eps)],['最新季營益率為正',positive(q?.om)],['最新季營收年增為正',positive(q?.rev_yoy)]];
+  const flowTests=[['最近5筆外資合計淨買超',validInst?inst.reduce((s,r)=>s+r[1],0)>0:null],['最近5筆三大法人合計淨買超',validInst?inst.reduce((s,r)=>s+r[4],0)>0:null]];
+  const valuationTests=[['公布本益比為正',n(x.val?.pe)?x.val.pe>0:null],['公布股價淨值比為正',n(x.val?.pb)?x.val.pb>0:null]];
+  const make=(tests,applicable=true)=>({tests,score:applicable&&tests.every(t=>t[1]!==null)?Math.round(tests.filter(t=>t[1]).length/tests.length*100):null,applicable});
+  const isCompany=x.mk==='tw'&&!/^00/.test(x.code)&&h?.an?.kind!=='etf';
+  const trend=v2Score(x),fund=make(fundTests,isCompany),flow=make(flowTests,x.mk==='tw'),val=make(valuationTests,isCompany);
+  // Valuation indicators are coverage checks, not evidence that a share is inexpensive.
+  const comparable=[trend.score,fund.score,flow.score];
+  return {trend,fund,flow,val,total:comparable.every(n)&&isCompany?Math.round((trend.score+fund.score+flow.score)/3):null,quarter:q?.q||null,flowDate:validInst?inst[4][0]:null};
+}
+function renderV2Brief(){
+  const el=$('#v2brief'),finite=v=>typeof v==='number'&&Number.isFinite(v);
+  const rows=ALL.map(x=>({x,d:v2Dimensions(x,(DATA.health||[]).find(h=>h.code===x.code&&h.mk===x.mk))}));
+  const groups=rows.map(({x,d})=>{
+    const a=x.a||{},q=(DATA.health||[]).find(h=>h.code===x.code&&h.mk===x.mk)?.fund?.quarters?.slice(-1)[0],notes=[];
+    if(!finite(a.close))notes.push('缺少有效價格資料');
+    if(finite(a.chg_pct)&&Math.abs(a.chg_pct)>=3)notes.push('最新價格漲跌 '+fpct(a.chg_pct)+'（絕對幅度至少3%）');
+    if(finite(a.close)&&finite(a.ma60)&&a.ma60>0&&a.close<a.ma60)notes.push('價格低於60日均線');
+    if(finite(q?.eps)&&q.eps<0)notes.push('最新季EPS為負（'+q.q+'）');
+    if(finite(q?.rev_yoy)&&q.rev_yoy<0)notes.push('最新季營收年減 '+fpct(q.rev_yoy)+'（'+q.q+'）');
+    if(d.flow.score===0)notes.push('最近5筆法人兩項淨買超條件均未符合（至 '+d.flowDate+'）');
+    return {x,notes};
+  }).filter(r=>r.notes.length);
+  const sources=(DATA.sources||[]).filter(s=>s.fail>0);
+  const detail=d=>!d.applicable?'不適用':d.score===null?'缺資料':d.score+'/100';
+  el.innerHTML='<div class="v2grid"><div class="v2metric"><small>有觀察事項</small><strong>'+groups.length+' 檔</strong><small>依固定規則，非買賣訊號</small></div><div class="v2metric"><small>三面向完整評分</small><strong>'+rows.filter(r=>r.d.total!==null).length+' 檔</strong><small>台股非ETF且資料齊備</small></div><div class="v2metric"><small>資料來源異常</small><strong>'+sources.length+'</strong><small>資料產生 '+esc(DATA.generated||'未知')+'</small></div></div><p class="v2note">此日報是本機規則運算，不是生成式AI，不讀取即時新聞。三面向總分＝技術趨勢、基本面及法人流向各面向等權平均；面向內條件等權，缺一項即不給該面向分數。估值僅呈現數據是否為正，不納入總分，也不代表便宜。各項條件尚未經策略驗證，不宜跨產業或不同市場直接比較。</p><h3>研究觀察事項</h3><div class="panel" style="padding:14px">'+(groups.length?groups.map(r=>'<p><b>'+esc(r.x.name+' '+r.x.code)+'</b> · 價格日期 '+esc(r.x.a?.date||'—')+'<br>'+r.notes.map(esc).join('；')+'</p>').join(''):'目前沒有符合規則的事項，不代表沒有風險。')+'</div><h3>多面向研究評分</h3><div class="v2table"><table><thead><tr><th>標的</th><th>總分</th><th>技術面</th><th>基本面</th><th>法人流向</th><th>估值欄位</th><th>財報季度</th><th>法人日期</th></tr></thead><tbody>'+rows.map(({x,d})=>'<tr><td>'+esc(x.name+' '+x.code)+'</td><td>'+(d.total===null?'—':d.total+'/100')+'</td><td>'+d.trend.coverage+'/5 · '+(d.trend.score===null?'—':d.trend.score)+'</td>'+[d.fund,d.flow,d.val].map(z=>'<td><details><summary>'+detail(z)+'</summary>'+z.tests.map(t=>esc(t[0])+': '+(!z.applicable?'不適用':t[1]===null?'缺資料':t[1]?'符合':'未符合')).join('<br>')+'</details></td>').join('')+'<td>'+esc(d.quarter||'—')+'</td><td>'+esc(d.flowDate||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function v2Score(x){
+  const a=x.a||{}, n=v=>typeof v==='number'&&Number.isFinite(v);
+  const tests=[
+    ['價格高於20日線',n(a.close)&&n(a.ma20)&&a.ma20>0?a.close>a.ma20:null],
+    ['價格高於60日線',n(a.close)&&n(a.ma60)&&a.ma60>0?a.close>a.ma60:null],
+    ['20日價格報酬為正',n(a.r20)?a.r20>0:null],
+    ['60日價格報酬為正',n(a.r60)?a.r60>0:null],
+    ['20日均線高於60日線',n(a.ma20)&&n(a.ma60)&&a.ma20>0&&a.ma60>0?a.ma20>a.ma60:null]
+  ];
+  const usable=tests.filter(t=>t[1]!==null);
+  return {tests,coverage:usable.length,score:usable.length===tests.length?usable.filter(t=>t[1]).length*20:null};
+}
+function renderV2Valuation(){
+  const el=$('#v2valuation'), eligible=ALL.filter(x=>x.a&&Number.isFinite(x.a.close)&&x.a.close>0);
+  const scenarios=['悲觀','中性','樂觀'];
+  el.innerHTML='<div class="panel" style="padding:18px"><p class="v2note">僅適用具有正年度EPS且適合本益比估值的企業。ETF、虧損企業及其他不適用標的請勿使用。股價＝假設年度EPS × 假設本益比；不是目標價或預測。請自行輸入有依據的年度EPS與倍數，不自動套用假設。</p><div class="v2tools"><label>參考標的 <select id="v2valstock">'+eligible.map((x,i)=>'<option value="'+i+'">'+esc(x.name+' '+x.code+' ('+(x.mk==='tw'?'TWD':'USD')+')')+'</option>').join('')+'</select></label></div><div id="v2valref" class="v2note"></div><div class="v2table"><table><thead><tr><th>情境</th><th>年度EPS</th><th>本益比</th><th>情境價格</th><th>相對參考價</th></tr></thead><tbody>'+scenarios.map((s,i)=>'<tr><td>'+s+'</td><td><input type="number" min="0" step="any" id="v2eps'+i+'" aria-label="'+s+'年度EPS" style="width:92px" placeholder="輸入"></td><td><input type="number" min="0" step="any" id="v2pe'+i+'" aria-label="'+s+'本益比" style="width:92px" placeholder="輸入"></td><td id="v2price'+i+'">—</td><td id="v2diff'+i+'">—</td></tr>').join('')+'</tbody></table></div><p class="v2note" id="v2valnote"></p></div>';
+  function draw(){
+    const x=eligible[Number($('#v2valstock').value)];const prices=[];
+    $('#v2valref').textContent=x?'參考價格 '+(x.mk==='tw'?'NT$ ':'US$ ')+fp(x.a.close,x.mk)+'；資料日期 '+(x.a.date||'未知')+'；公布本益比 '+(Number.isFinite(x.val?.pe)&&x.val.pe>0?x.val.pe.toFixed(2):'無有效資料'):'無有效參考股價';
+    scenarios.forEach((s,i)=>{
+      const e=$('#v2eps'+i).valueAsNumber,p=$('#v2pe'+i).valueAsNumber,v=e*p;
+      const valid=Number.isFinite(e)&&e>0&&Number.isFinite(p)&&p>0&&Number.isFinite(v);
+      prices.push(valid?v:null);
+      $('#v2price'+i).textContent=valid?fp(v,x?.mk||'us'):'—';
+      $('#v2diff'+i).textContent=valid&&x?fpct((v/x.a.close-1)*100):'—';
+    });
+    $('#v2valnote').textContent=prices.every(v=>v!==null)&&!(prices[0]<=prices[1]&&prices[1]<=prices[2])?'提醒：三種情境價格未依悲觀、中性、樂觀排列，請檢查假設。':'相對參考價＝情境價格 ÷ 參考價格 − 1；不含交易成本及股息。';
+  }
+  $('#v2valstock').onchange=()=>{scenarios.forEach((s,i)=>{$('#v2eps'+i).value='';$('#v2pe'+i).value='';});draw();};
+  scenarios.forEach((s,i)=>{ $('#v2eps'+i).oninput=draw;$('#v2pe'+i).oninput=draw; });draw();
+}
+function renderResearch(){
+  const el = $('#v2research'); if(!el) return;
+  const valid = v => typeof v === 'number' && Number.isFinite(v);
+  const pct = v => valid(v) ? fpct(v) : '—';
+  const risk = s => {
+    const raw = s && Array.isArray(s.c) ? s.c.slice(-61) : [];
+    if(raw.length < 61 || !raw.every(v=>valid(v)&&v>0)) return {dd:null,vol:null};
+    let peak=raw[0], dd=0; const returns=[];
+    raw.forEach((p,i)=>{peak=Math.max(peak,p);dd=Math.min(dd,(p/peak-1)*100);if(i) returns.push(p/raw[i-1]-1);});
+    const mean=returns.reduce((a,b)=>a+b,0)/returns.length;
+    return {dd,vol:Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/(returns.length-1))*Math.sqrt(252)*100};
+  };
+  const rows=ALL.map(x=>({x,a:x.a||{},...risk(x.a&&x.a.series),...v2Score(x)}));
+  const ready=rows.filter(r=>valid(r.a.close));
+  const breadth=ready.filter(r=>valid(r.a.ma60)&&r.a.ma60>0);
+  const above=breadth.filter(r=>r.a.close>r.a.ma60).length;
+  const sources=DATA.sources||[], failed=sources.filter(s=>s.fail>0).length;
+  const metrics=[['有收盤價',ready.length+' / '+rows.length,'自選清單資料覆蓋率'],['高於季線',breadth.length?(above/breadth.length*100).toFixed(0)+'%':'—',above+' / '+breadth.length+' 檔有有效季線'],['來源異常',String(failed),'有失敗紀錄的資料來源數'],['風險資料完整',String(rows.filter(r=>valid(r.dd)).length),'至少61筆有效價格資料']];
+  el.innerHTML='<div class="v2grid">'+metrics.map(m=>'<div class="v2metric"><small>'+esc(m[0])+'</small><strong class="num">'+esc(m[1])+'</strong><small>'+esc(m[2])+'</small></div>').join('')+'</div>'+
+    '<div class="v2note">趨勢分數為五項價格及均線條件各20分，任一項缺資料即不計總分。這是技術趨勢描述，不是綜合企業品質、買賣建議或未來報酬預測。僅統計自選清單，不代表整體市場。風險指標使用最近61筆日收盤價（60個報酬觀察值）；最大回撤為區間內由高點至後續低點的最大跌幅，年化波動率以日報酬樣本標準差乘上 √252 推算。不含股息、匯率及交易成本，並非未來風險預測。</div>'+
+    '<div class="v2tools"><select id="v2market" aria-label="市場"><option value="all">全部市場</option><option value="tw">台股</option><option value="us">美股</option></select><input id="v2query" aria-label="搜尋股票" placeholder="搜尋名稱／代號"><select id="v2sort" aria-label="排序"><option value="dd">最大回撤：較大優先</option><option value="vol">波動率：較高優先</option><option value="r20">20日漲跌：較高優先</option><option value="score">趨勢分數：較高優先</option></select><button class="btn" id="v2backup">備份本機持股</button><button class="btn" id="v2restore">還原本機持股</button><input type="file" id="v2restorefile" accept=".json,application/json" hidden></div><div class="v2table" id="v2table"></div>';
+  function draw(){
+    const m=$('#v2market').value,q=$('#v2query').value.trim().toLowerCase(),key=$('#v2sort').value;
+    const v=r=>key==='dd'?(valid(r.dd)?-r.dd:null):key==='vol'?r.vol:key==='score'?r.score:r.a.r20;
+    const selected=rows.filter(r=>(m==='all'||r.x.mk===m)&&String(r.x.name+' '+r.x.code).toLowerCase().includes(q)).sort((a,b)=>(v(b)??-Infinity)-(v(a)??-Infinity));
+    $('#v2table').innerHTML='<table><thead><tr><th>標的</th><th>資料日期</th><th>趨勢分數</th><th>20日漲跌</th><th>季線乖離</th><th>60期最大回撤</th><th>年化波動率</th><th>本益比</th><th>營收年增</th></tr></thead><tbody>'+selected.map(r=>{
+      const a=r.a,x=r.x,dev=valid(a.close)&&valid(a.ma60)&&a.ma60>0?(a.close/a.ma60-1)*100:null;
+      return '<tr><td><button data-v2code="'+esc(x.code)+'">'+esc(x.name)+' · '+esc(x.code)+'</button></td><td>'+esc(a.date||'—')+'</td><td><details><summary>'+ (r.score===null?'—':r.score+'/100')+' · '+r.coverage+'/5</summary>'+r.tests.map(t=>esc(t[0])+': '+(t[1]===null?'缺資料':t[1]?'符合':'不符合')).join('<br>')+'</details></td><td>'+pct(a.r20)+'</td><td>'+pct(dev)+'</td><td>'+pct(r.dd)+'</td><td>'+pct(r.vol)+'</td><td>'+(valid(x.val&&x.val.pe)?x.val.pe.toFixed(2):'—')+'</td><td>'+pct(x.revenue&&x.revenue.yoy)+'</td></tr>';
+    }).join('')+'</tbody></table>';
+    $('#v2table').querySelectorAll('button').forEach(b=>b.onclick=()=>{location.hash=encodeURIComponent(b.dataset.v2code);});
+  }
+  ['#v2market','#v2query','#v2sort'].forEach(s=>$(s).addEventListener(s==='#v2query'?'input':'change',draw));
+  $('#v2backup').onclick=()=>{
+    try{
+      const holdings=JSON.parse(localStorage.getItem('myHold')||'[]');
+      if(!Array.isArray(holdings)) throw new Error('持股格式異常');
+      const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),holdings,feeConfig:JSON.parse(localStorage.getItem('feeCfg')||'{}')},null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vera-holdings-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){alert('無法備份：'+e.message);}
+  };
+  $('#v2restore').disabled=!PUBLIC;
+  $('#v2restore').onclick=()=>$('#v2restorefile').click();
+  $('#v2restorefile').onchange=async()=>{
+    const file=$('#v2restorefile').files[0];if(!file)return;
+    try{
+      if(file.size>1000000)throw Error('備份檔過大');
+      const v=v2ValidateBackup(JSON.parse(await file.text()),new Set(ALL.map(x=>x.mk+':'+x.code)),FEE_DEF);
+      if(!confirm('還原 '+v.holdings.length+' 筆持股與手續費設定？將覆蓋本瀏覽器的持股，建議先備份。'))return;
+      const oldH=localStorage.getItem('myHold'),oldF=localStorage.getItem('feeCfg');
+      try{localStorage.setItem('myHold',JSON.stringify(v.holdings));localStorage.setItem('feeCfg',JSON.stringify(v.feeConfig));}
+      catch(e){for(const [k,val] of [['myHold',oldH],['feeCfg',oldF]]){if(val===null)localStorage.removeItem(k);else localStorage.setItem(k,val);}throw e;}
+      FEE={...v.feeConfig};HOLD=loadLocalHold();PORT=portSeries();renderHold();renderV2Home();alert('持股還原完成');
+    }catch(e){alert('還原失敗：'+e.message);}
+    finally{$('#v2restorefile').value='';}
+  };
+  draw();
+}
+
 function setTab(t) {
   TAB = t;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('section[data-s]').forEach(s => s.style.display = s.dataset.s.split(' ').includes(t) ? '' : 'none');
   if (t === 'bench') renderBench();
+  if (t === 'research') renderResearch();
+  if (t === 'brief') renderV2Brief();
+  if (t === 'valuation') renderV2Valuation();
+  if (t === 'dividend') renderV2Dividend();
+  if (t === 'backtest') renderV2Backtest();
+  if (t === 'all') renderV2Home();
   document.querySelectorAll('#alerts tr[data-mk]').forEach(r => r.style.display = (t === 'all' || r.dataset.mk === t) ? '' : 'none');
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
@@ -832,7 +1050,7 @@ window.addEventListener('resize', () => {
 });
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (['all', 'tw', 'us', 'hold', 'bench', 'health', 'src'].includes(h)) { closeDetail(); setTab(h); setTimeout(() => window.scrollTo(0, 0), 0); return; }   // index.html#hold 直接開分頁
+  if (['all', 'tw', 'us', 'hold', 'bench', 'health', 'src', 'research', 'valuation', 'dividend', 'backtest', 'brief'].includes(h)) { closeDetail(); setTab(h); setTimeout(() => window.scrollTo(0, 0), 0); return; }   // index.html#hold 直接開分頁
   h ? openDetail(h) : closeDetail();
 }
 window.addEventListener('hashchange', route);
@@ -846,6 +1064,11 @@ document.getElementById('wmbtn').onclick = openWatchMgr;
   APP();
   if (DATA.live) document.getElementById('meta').insertAdjacentHTML('beforeend', `<br><b style="color:#f0c674">● 盤中更新 ${DATA.live.time}</b>（延遲約 15～20 分鐘）`);
 })();
+</script>
+<script>
+if(location.protocol==='https:'&&'serviceWorker' in navigator){
+  window.addEventListener('load',()=>{if(typeof DATA!=='undefined'&&DATA.public)navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA unavailable',e));});
+}
 </script>
 </body>
 </html>

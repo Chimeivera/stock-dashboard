@@ -967,6 +967,8 @@ def main():
     man = os.path.join(BASE, "manual.html")
     if os.path.exists(man):
         shutil.copy(man, os.path.join(PUBLIC_DIR, "manual.html"))
+    for asset in ("manifest.webmanifest", "vera-icon.svg", "sw.js"):
+        shutil.copy(os.path.join(BASE, asset), os.path.join(PUBLIC_DIR, asset))
     log("公開版：", os.path.join(PUBLIC_DIR, "index.html"))
     log("\n資料來源狀態：")
     for s in data["sources"]:
