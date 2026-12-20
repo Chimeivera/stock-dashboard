@@ -245,7 +245,7 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
     </div>
     <nav class="tabs" id="tabs">
       <button data-t="all" class="on">總覽</button>
-      <button data-t="research">研究中心</button><button data-t="valuation">估值試算</button><button data-t="dividend">股息現金流</button><button data-t="backtest">策略試算</button>
+      <button data-t="research">研究中心</button><button data-t="brief">研究日報</button><button data-t="valuation">估值試算</button><button data-t="dividend">股息現金流</button><button data-t="backtest">策略試算</button>
       <button data-t="tw">台股</button>
       <button data-t="us">美股</button>
       <button data-t="hold">我的持股</button>
@@ -257,6 +257,7 @@ table.inst td{text-align:right;padding:5px 10px;border-bottom:1px solid rgba(36,
 </header>
 <main class="wrap">
   <section data-s="all"><div class="v2hero"><div class="v2eyebrow">VERA STOCK INTELLIGENCE · 2.0</div><h1>投資研究工作站</h1><div id="v2home"></div></div></section>
+  <section data-s="brief" style="display:none"><h2 class="sec">智慧研究日報<span class="hint">依資料規則自動整理</span></h2><div id="v2brief"></div></section>
   <section data-s="dividend" style="display:none"><h2 class="sec">股息現金流估算</h2><div id="v2dividend"></div></section>
   <section data-s="backtest" style="display:none"><h2 class="sec">歷史投入策略試算</h2><div id="v2backtest"></div></section>
   <section data-s="valuation" style="display:none"><h2 class="sec">EPS × 本益比情境試算</h2><div id="v2valuation"></div></section>
@@ -747,6 +748,37 @@ function renderV2Backtest(){
   }
   $('#v2btstock').onchange=draw;$('#v2btamount').oninput=draw;draw();
 }
+function v2Dimensions(x,h){
+  const n=v=>typeof v==='number'&&Number.isFinite(v),positive=v=>n(v)?v>0:null;
+  const a=x.a||{},q=h?.fund?.quarters?.slice(-1)[0],inst=Array.isArray(x.inst)?x.inst.slice(-5):[];
+  const validInst=inst.length===5&&inst.every(r=>Array.isArray(r)&&n(r[1])&&n(r[4])&&typeof r[0]==='string')&&new Set(inst.map(r=>r[0])).size===5&&inst.every((r,i)=>!i||r[0]>inst[i-1][0]);
+  const fundTests=[['最新季EPS為正',positive(q?.eps)],['最新季營益率為正',positive(q?.om)],['最新季營收年增為正',positive(q?.rev_yoy)]];
+  const flowTests=[['最近5筆外資合計淨買超',validInst?inst.reduce((s,r)=>s+r[1],0)>0:null],['最近5筆三大法人合計淨買超',validInst?inst.reduce((s,r)=>s+r[4],0)>0:null]];
+  const valuationTests=[['公布本益比為正',n(x.val?.pe)?x.val.pe>0:null],['公布股價淨值比為正',n(x.val?.pb)?x.val.pb>0:null]];
+  const make=(tests,applicable=true)=>({tests,score:applicable&&tests.every(t=>t[1]!==null)?Math.round(tests.filter(t=>t[1]).length/tests.length*100):null,applicable});
+  const isCompany=x.mk==='tw'&&!/^00/.test(x.code)&&h?.an?.kind!=='etf';
+  const trend=v2Score(x),fund=make(fundTests,isCompany),flow=make(flowTests,x.mk==='tw'),val=make(valuationTests,isCompany);
+  // Valuation indicators are coverage checks, not evidence that a share is inexpensive.
+  const comparable=[trend.score,fund.score,flow.score];
+  return {trend,fund,flow,val,total:comparable.every(n)&&isCompany?Math.round((trend.score+fund.score+flow.score)/3):null,quarter:q?.q||null,flowDate:validInst?inst[4][0]:null};
+}
+function renderV2Brief(){
+  const el=$('#v2brief'),finite=v=>typeof v==='number'&&Number.isFinite(v);
+  const rows=ALL.map(x=>({x,d:v2Dimensions(x,(DATA.health||[]).find(h=>h.code===x.code&&h.mk===x.mk))}));
+  const groups=rows.map(({x,d})=>{
+    const a=x.a||{},q=(DATA.health||[]).find(h=>h.code===x.code&&h.mk===x.mk)?.fund?.quarters?.slice(-1)[0],notes=[];
+    if(!finite(a.close))notes.push('缺少有效價格資料');
+    if(finite(a.chg_pct)&&Math.abs(a.chg_pct)>=3)notes.push('最新價格漲跌 '+fpct(a.chg_pct)+'（絕對幅度至少3%）');
+    if(finite(a.close)&&finite(a.ma60)&&a.ma60>0&&a.close<a.ma60)notes.push('價格低於60日均線');
+    if(finite(q?.eps)&&q.eps<0)notes.push('最新季EPS為負（'+q.q+'）');
+    if(finite(q?.rev_yoy)&&q.rev_yoy<0)notes.push('最新季營收年減 '+fpct(q.rev_yoy)+'（'+q.q+'）');
+    if(d.flow.score===0)notes.push('最近5筆法人兩項淨買超條件均未符合（至 '+d.flowDate+'）');
+    return {x,notes};
+  }).filter(r=>r.notes.length);
+  const sources=(DATA.sources||[]).filter(s=>s.fail>0);
+  const detail=d=>!d.applicable?'不適用':d.score===null?'缺資料':d.score+'/100';
+  el.innerHTML='<div class="v2grid"><div class="v2metric"><small>有觀察事項</small><strong>'+groups.length+' 檔</strong><small>依固定規則，非買賣訊號</small></div><div class="v2metric"><small>三面向完整評分</small><strong>'+rows.filter(r=>r.d.total!==null).length+' 檔</strong><small>台股非ETF且資料齊備</small></div><div class="v2metric"><small>資料來源異常</small><strong>'+sources.length+'</strong><small>資料產生 '+esc(DATA.generated||'未知')+'</small></div></div><p class="v2note">此日報是本機規則運算，不是生成式AI，不讀取即時新聞。三面向總分＝技術趨勢、基本面及法人流向各面向等權平均；面向內條件等權，缺一項即不給該面向分數。估值僅呈現數據是否為正，不納入總分，也不代表便宜。各項條件尚未經策略驗證，不宜跨產業或不同市場直接比較。</p><h3>研究觀察事項</h3><div class="panel" style="padding:14px">'+(groups.length?groups.map(r=>'<p><b>'+esc(r.x.name+' '+r.x.code)+'</b> · 價格日期 '+esc(r.x.a?.date||'—')+'<br>'+r.notes.map(esc).join('；')+'</p>').join(''):'目前沒有符合規則的事項，不代表沒有風險。')+'</div><h3>多面向研究評分</h3><div class="v2table"><table><thead><tr><th>標的</th><th>總分</th><th>技術面</th><th>基本面</th><th>法人流向</th><th>估值欄位</th><th>財報季度</th><th>法人日期</th></tr></thead><tbody>'+rows.map(({x,d})=>'<tr><td>'+esc(x.name+' '+x.code)+'</td><td>'+(d.total===null?'—':d.total+'/100')+'</td><td>'+d.trend.coverage+'/5 · '+(d.trend.score===null?'—':d.trend.score)+'</td>'+[d.fund,d.flow,d.val].map(z=>'<td><details><summary>'+detail(z)+'</summary>'+z.tests.map(t=>esc(t[0])+': '+(!z.applicable?'不適用':t[1]===null?'缺資料':t[1]?'符合':'未符合')).join('<br>')+'</details></td>').join('')+'<td>'+esc(d.quarter||'—')+'</td><td>'+esc(d.flowDate||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+}
 function v2Score(x){
   const a=x.a||{}, n=v=>typeof v==='number'&&Number.isFinite(v);
   const tests=[
@@ -842,6 +874,7 @@ function setTab(t) {
   document.querySelectorAll('section[data-s]').forEach(s => s.style.display = s.dataset.s.split(' ').includes(t) ? '' : 'none');
   if (t === 'bench') renderBench();
   if (t === 'research') renderResearch();
+  if (t === 'brief') renderV2Brief();
   if (t === 'valuation') renderV2Valuation();
   if (t === 'dividend') renderV2Dividend();
   if (t === 'backtest') renderV2Backtest();
@@ -1016,7 +1049,7 @@ window.addEventListener('resize', () => {
 });
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (['all', 'tw', 'us', 'hold', 'bench', 'health', 'src', 'research', 'valuation', 'dividend', 'backtest'].includes(h)) { closeDetail(); setTab(h); setTimeout(() => window.scrollTo(0, 0), 0); return; }   // index.html#hold 直接開分頁
+  if (['all', 'tw', 'us', 'hold', 'bench', 'health', 'src', 'research', 'valuation', 'dividend', 'backtest', 'brief'].includes(h)) { closeDetail(); setTab(h); setTimeout(() => window.scrollTo(0, 0), 0); return; }   // index.html#hold 直接開分頁
   h ? openDetail(h) : closeDetail();
 }
 window.addEventListener('hashchange', route);
