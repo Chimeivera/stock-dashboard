@@ -616,6 +616,14 @@ renderHold(); renderHome(); renderDiv();
 // ---------- sources
 $('#srcs').innerHTML = DATA.sources.map(s => `<div><span class="${s.fail && !s.ok ? 'bad' : 'ok'}">${s.fail && !s.ok ? '失敗' : '正常'}</span>　${esc(s.name)}　<span class="num">成功 ${s.ok}・失敗 ${s.fail}</span>${s.notes.length ? '　<span style="color:var(--dim)">' + esc(s.notes.join('；')) + '</span>' : ''}</div>`).join('')
   + ALL.filter(x => x.errors && x.errors.length).map(x => `<div class="bad">${esc(x.code)}：${esc(x.errors.join('；'))}</div>`).join('');
+(() => {   // 資料健檢警告＋每檔實際使用的資料來源
+  const W = DATA.warnings || [];
+  const warn = W.length ? `<div class="panel" style="border-color:#c0392b;padding:10px 18px;margin-bottom:10px"><b style="color:#f08f8f">⚠️ 資料健檢發現 ${W.length} 檔異常</b>${W.map(w => `<div style="padding:3px 0;font-size:14px">${esc(w.name)} <span class="num">${esc(w.code)}</span>：${esc(w.msg)}</div>`).join('')}</div>`
+    : `<div style="padding:4px 18px 8px;font-size:14px"><span class="ok" style="color:#7fc9a5">✅ 資料健檢正常</span>：沒有缺日期、股價為 0、異常漲跌或筆數突然變少的情形</div>`;
+  const per = ALL.filter(x => !x.custom).map(x => `<tr><td>${x.mk === 'tw' ? '台股' : '美股'}</td><td>${esc(x.name)} <span class="num">${esc(x.code)}</span></td><td>${esc(x.source || '—')}${x.warn ? ' <span style="color:#f08f8f">⚠</span>' : ''}</td></tr>`).join('');
+  $('#srcs').insertAdjacentHTML('beforebegin', warn);
+  $('#srcs').insertAdjacentHTML('beforeend', `<details style="margin-top:8px"><summary style="cursor:pointer">每檔股票實際使用的股價來源</summary><div class="wtip" style="margin:6px 0">台股依序嘗試：證交所／櫃買中心 → FinMind → Yahoo；美股：Yahoo → Stooq。若資料異常會沿用上次正常的資料。</div><table class="rtab" style="font-size:13px"><tbody>${per}</tbody></table></details>`);
+})();
 
 // ---------- 財報健診
 (function () {
