@@ -58,6 +58,17 @@
 ### 6.（選用）改聯絡信箱
 `update.py` 裡的 `CONTACT = "..."` 改成你的信箱，或刪掉引號內的文字就不顯示。
 
+### 7.（選用）Email 到價提醒
+提醒條件放在 **GitHub Secret**，別人看不到（不要放在公開的檔案裡）：
+1. 專案 **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
+2. Name 填 `ALERTS_JSON`，Secret 貼上提醒條件，格式參考 `alerts.example.json`：
+
+```json
+{"rules": [{"code": "2330", "below": 1900, "drop": 5}, {"code": "0050", "below": 80, "ma60": true}]}
+```
+
+`above` 漲到以上、`below` 跌到以下、`drop` 單日跌超過幾 %、`ma60` 跌破季線。也可以在網頁個股頁設定好提醒後，按「想收 Email 通知？」→「複製」，直接貼進 Secret。
+台股盤中每 15 分鐘、每天收盤後自動檢查，符合條件會寄信到 GitHub 帳號信箱。Secret 存好後無法再打開查看，要修改就整段重新貼上。本機測試可以把 `alerts.example.json` 複製成 `alerts.json`（不會上傳）。
 ---
 
 ## 常見問題
