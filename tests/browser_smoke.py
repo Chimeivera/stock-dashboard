@@ -1,4 +1,4 @@
-import json, pathlib, shutil, subprocess, sys, tempfile, time
+import json, pathlib, shutil, subprocess, sys, tempfile, time, os, urllib.request, re, math
 from datetime import date, timedelta
 from playwright.sync_api import sync_playwright, expect
 
@@ -11,6 +11,33 @@ def main():
         a=dict(date=days[-1],close=189,chg=1,chg_pct=.53,ma5=187,ma20=179,ma60=159,r5=2,r20=12,r60=45,r120=None,from_hi52=0,vol=1000,alerts=[],series=dict(d=days,c=prices,o=prices,h=prices,l=prices,v=[1000]*90,ma5=prices,ma20=prices,ma60=prices))
         x=dict(code='TEST',name='測試股票',a=a,val=dict(pe=15,pb=2,div_sum=3,div_n=1,date=days[-1]))
         data=dict(generated='2025-04-01 12:00',tw=[x],us=[],hold=None,public=True,health=[],bench={},sources=[],fx=dict(fx=30))
+        if os.environ.get('VERA_REAL_DATA')=='1':
+            url='https://chimeivera.github.io/stock-dashboard/'
+            with urllib.request.urlopen(url,timeout=60) as response:
+                published=response.read().decode('utf-8')
+            match=re.search(r'const DATA\s*=\s*',published)
+            assert match, 'Published DATA not found'
+            data,_=json.JSONDecoder().raw_decode(published[match.end():])
+            assert data.get('public') and data.get('hold') is None, 'Expected public snapshot without private holdings'
+            with urllib.request.urlopen(url+'latest.json',timeout=30) as response:
+                latest=json.load(response)
+            checked=0
+            for row in data.get('tw',[])+data.get('us',[]):
+                a=row.get('a')
+                if not a: continue
+                assert math.isfinite(a['close']) and a['close']>0
+                series=a['series']; dates=series['d']; prices=series['c']
+                assert len(dates)==len(prices) and len(dates)>0
+                assert all(dates[i]>dates[i-1] for i in range(1,len(dates)))
+                assert all(math.isfinite(v) and v>0 for v in prices)
+                assert math.isclose(prices[-1],a['close'],rel_tol=1e-6)
+                assert dates[-1]==a['date']
+                if row['code'] in latest:
+                    assert latest[row['code']]['date']==a['date']
+                    assert math.isclose(latest[row['code']]['close'],a['close'],rel_tol=1e-6)
+                    checked+=1
+            assert checked>0
+            print(f'Public snapshot: {checked} quote records reconciled; generated {data.get("generated")}',flush=True)
         tpl=(ROOT/'template.html').read_text()
         js='\n'.join((ROOT/p).read_text() for p in ['custom.js','extra.js'])
         sys.path.insert(0,str(ROOT))
@@ -39,6 +66,16 @@ def main():
                     page.locator('#v2pe0').fill('20')
                     expect(page.locator('#v2price0')).to_have_text('200')
                     assert not errors, errors
+                    page.goto('http://127.0.0.1:8765/')
+                    page.evaluate("navigator.serviceWorker.ready")
+                    page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=20000)
+                    page.context.set_offline(True)
+                    page.reload(wait_until='domcontentloaded')
+                    expect(page.locator('#v2home')).to_contain_text('尚未輸入持股',timeout=20000)
+                    page.locator('#tabs button[data-t="research"]').click()
+                    expect(page.locator('#v2research')).to_be_visible()
+                    page.context.set_offline(False)
+                    print(f'{width}x{height}: offline reload and research page passed',flush=True)
                     page.close()
                 browser.close()
         finally:
