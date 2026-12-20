@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>台股・美股觀察儀表板</title>
+<title>VERA Stock Intelligence</title>
+<link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#0b1626">
 <style>
 :root{
   --bg:#0b1626; --bg2:#0f1e33; --card:#13243d; --card2:#182c4a; --line:#24405f; --line2:#2f5078;
@@ -1063,6 +1064,11 @@ document.getElementById('wmbtn').onclick = openWatchMgr;
   APP();
   if (DATA.live) document.getElementById('meta').insertAdjacentHTML('beforeend', `<br><b style="color:#f0c674">● 盤中更新 ${DATA.live.time}</b>（延遲約 15～20 分鐘）`);
 })();
+</script>
+<script>
+if(location.protocol==='https:'&&'serviceWorker' in navigator){
+  window.addEventListener('load',()=>{if(typeof DATA!=='undefined'&&DATA.public)navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA unavailable',e));});
+}
 </script>
 </body>
 </html>
